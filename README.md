@@ -82,7 +82,40 @@ All values are illustrative and live in `src/config.py`.
 | Save rate | 10% to 40% flat, plus a by-churn-reason scenario |
 | Value of a saved customer | monthly revenue x margin x 12 |
 
-Expected value per customer is `p (s V - c) - (1 - p) r c`, so an offer pays when `p > r c / (s V - c + r c)`. It can only ever pay when `s V > c`, which is why low save rates rule out most customers.
+## How the targeting rule treats different customers
+
+A churn probability alone doesn't say whether to send an offer. The EV rule asks, for each customer: if we send the offer, what do we expect to gain after costs?
+
+```
+EV = p x (s V - c)  -  (1 - p) x r c
+     if they churn       if they would have stayed
+```
+
+- **p:** churn probability from the model.
+- **s:** save rate.
+- **V:** value of the customer if saved (monthly revenue x margin x 12).
+- **c:** offer cost.
+- **r:** redemption rate among customers who would have stayed.
+
+If the customer would have churned, the offer saves them with probability s and costs the full offer. If they would have stayed, the offer is wasted, and half of them redeem it anyway. Send the offer only when EV > 0.
+
+**Three customers** (45% margin, 25% save rate, $100 offer, 50% redemption):
+
+| | Customer A | Customer B | Customer C |
+|---|---|---|---|
+| Monthly revenue | $120 | $60 | $120 |
+| Churn probability (p) | 0.60 | **0.80** | 0.30 |
+| Value if saved (V) | $648 | $324 | $648 |
+| Expected save (s x V) | $162 | **$81** | $162 |
+| If they churn: s V - c | +$62 | **-$19** | +$62 |
+| Weighted by p | +$37.20 | -$15.20 | +$18.60 |
+| If they stay: (1 - p) x r c | -$20.00 | -$10.00 | -$35.00 |
+| **Expected value** | **+$17.20: offer** | **-$25.20: skip** | **-$16.40: skip** |
+
+- **Customer B is the riskiest and still gets no offer.** Their expected save ($81) is less than the $100 offer, so the offer loses money even if they are certain to churn. A plain "probability above 0.5" rule would send it anyway.
+- **Customers A and C are worth the same but differ in risk.** For a $648 customer the break-even probability is `r c / (s V - c + r c) = 50 / (162 - 100 + 50) = 0.45`. A clears it and C does not.
+- **Every customer gets their own threshold.** High-value customers qualify at lower risk, and customers whose expected save is below the offer cost (`s V < c`) never qualify. That's why low save rates rule out most customers, and why this rule beat every single probability threshold.
+- **The rule needs honest probabilities.** If the model said 0.60 when the true rate was 0.40, customer A's EV would be overstated and the business would overspend. This is why calibration (Brier score) was checked alongside AUC.
 
 ## Test design to measure the save rate
 
