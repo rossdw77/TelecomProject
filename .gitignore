@@ -1,0 +1,17 @@
+# Jupyter
+.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+
+# Office lock files
+~$*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Private working files (kept locally, not published)
+churn_project_handoff.md
+Data/Modeling/
